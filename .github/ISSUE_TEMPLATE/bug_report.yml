@@ -1,0 +1,59 @@
+name: Bug report
+description: Laporkan bug pada Unlocker-advanced
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah melapor! **Jangan** melampirkan arsip atau password pribadi.
+  - type: input
+    id: versi
+    attributes:
+      label: Versi aplikasi
+      description: Lihat chip di header aplikasi atau jalankan `Unlocker-advanced.exe --version`
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Lokasi masalah
+      options:
+        - Parser arsip / ekstrak hash
+        - Serangan CPU
+        - Hashcat (GPU)
+        - Ekstraksi arsip
+        - Mode terminal (--crack-hashcat)
+        - Lainnya
+    validations:
+      required: true
+  - type: textarea
+    id: langkah
+    attributes:
+      label: Langkah reproduksi
+      placeholder: |
+        1. Buka arsip .rar
+        2. Klik Ekstrak hash
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: harapan
+    attributes:
+      label: Hasil yang diharapkan
+    validations:
+      required: true
+  - type: textarea
+    id: aktual
+    attributes:
+      label: Hasil aktual + log
+      description: Tempel isi tab Log & Hasil atau output terminal (sensor hash bila perlu)
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows / GPU
+      placeholder: "Windows 11 24H2, RTX 5050, driver 566.36"

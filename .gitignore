@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# .gitignore — Unlocker-advanced
+# ---------------------------------------------------------------------------
+
+# --- Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# --- PyInstaller
+build/
+dist/
+dist[0-9]*/
+*.spec.bak
+
+# --- Data besar (unduh sendiri, jangan di-commit)
+dl/wordlists/*.txt
+dl/wordlists/*.gz
+dl/hashcat/
+*.rar
+*.rar.part*
+
+# --- Artefak hashcat / hasil crack
+hash.txt
+hashcat.pot
+*.pot
+*.restore
+*.log
+unlocker_advanced_checkpoint.json
+
+# --- Screenshot sementara / scratch
+tools/_probe_*.py
+tools/_shot.py
+*.tmp
+Thumbs.db
+desktop.ini
