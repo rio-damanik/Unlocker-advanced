@@ -33,22 +33,22 @@ jobs:
 
       - name: Generate SHA256
         run: |
-          $h = Get-FileHash dist13/Unlocker-advanced.exe -Algorithm SHA256
-          "$($h.Hash.ToLower())  Unlocker-advanced.exe" | Out-File -Encoding ascii dist13/Unlocker-advanced.exe.sha256
-          Get-Content dist13/Unlocker-advanced.exe.sha256
+          $h = Get-FileHash dist/Unlocker-advanced.exe -Algorithm SHA256
+          "$($h.Hash.ToLower())  Unlocker-advanced.exe" | Out-File -Encoding ascii dist/Unlocker-advanced.exe.sha256
+          Get-Content dist/Unlocker-advanced.exe.sha256
 
       - uses: actions/upload-artifact@v4
         with:
           name: Unlocker-advanced-exe
           path: |
-            dist13/Unlocker-advanced.exe
-            dist13/Unlocker-advanced.exe.sha256
+            dist/Unlocker-advanced.exe
+            dist/Unlocker-advanced.exe.sha256
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist13/Unlocker-advanced.exe
-            dist13/Unlocker-advanced.exe.sha256
+            dist/Unlocker-advanced.exe
+            dist/Unlocker-advanced.exe.sha256
           generate_release_notes: true
