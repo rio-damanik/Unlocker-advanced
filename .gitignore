@@ -20,6 +20,8 @@ dist[0-9]*/
 dl/wordlists/*.txt
 dl/wordlists/*.gz
 dl/hashcat/
+dl/*.7z
+dl/*.zip
 *.rar
 *.rar.part*
 
