@@ -30,6 +30,13 @@ from typing import Callable, Optional
 
 EXE_NAME = "hashcat.exe"
 
+# Konsol Windows (cp1252/cp437) tidak bisa mencetak em-dash & karakter non-ASCII.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 
 # --------------------------------------------------------------------------- lokasi
 def _bundle_root() -> Optional[Path]:
@@ -157,7 +164,7 @@ def validate_hash_line(line: str) -> tuple[bool, str]:
             bytes.fromhex(parts[7])
         except ValueError:
             return False, "Bagian salt/IV/PswCheck bukan hex yang valid."
-    return True, f"OK — mode {mode} ({MODE_NAMES.get(mode, '?')})"
+    return True, f"OK - mode {mode} ({MODE_NAMES.get(mode, '?')})"
 
 
 # --------------------------------------------------------------------------- hasil
@@ -225,17 +232,6 @@ class HashcatCracker:
         path.write_text(hash_line.strip() + "\n", encoding="utf-8")
         return path
 
-    def _stage(self, work: Path) -> Path:
-        """Tidak menyalin apa pun.
-
-        hashcat.exe mencari hashcat-8.1.dll, liblzma.dll, zlib1.dll, libzstd.dll,
-        modules/ dan OpenCL/ relatif terhadap folder binary itu sendiri. Menyalin
-        sebagian ke folder lain membuatnya gagal dengan "The specified module could
-        not be found" (0xC0000135), jadi binary ASLI yang dijalankan, dan semua file
-        yang ditulis (potfile/restore) diberi path absolut ke folder kerja.
-        """
-        return self.hashcat  # type: ignore[return-value]
-
     def _popen(self, args: list[str], cwd: Path, with_terminal: bool) -> subprocess.Popen:
         flags = 0 if with_terminal else _NO_WINDOW
         return subprocess.Popen(
@@ -269,7 +265,11 @@ class HashcatCracker:
         # folder bundle (_MEIPASS) tidak bisa ditulisi.
         work = Path(tempfile.mkdtemp(prefix="unlocker_hc_", dir=str(self.workdir)))
         try:
-            hc = self._stage(work)
+            # Jalankan binary ASLI (bukan salinan): hashcat mencari hashcat-8.1.dll,
+            # liblzma/zlib/zstd.dll, modules/ dan OpenCL/ relatif terhadap exe-nya.
+            # Menyalin sebagian ke folder lain membuatnya gagal dengan
+            # "specified module could not be found" (0xC0000135).
+            hc = self.hashcat
 
             pot = Path(potfile) if potfile else work / "hashcat.pot"
             hash_file = work / "hash.txt"
@@ -278,7 +278,8 @@ class HashcatCracker:
             args = [str(hc), "-m", str(mode), "-a", "0", str(hash_file), str(wordlist),
                     "--potfile-path", str(pot),
                     "--restore-file-path", str(work / "hashcat.restore"),
-                    "--session", "unlocker", "--logfile-disable"]
+                    "--session", "unlocker", "--logfile-disable", "--quiet",
+                    "--status", "--status-json", "--status-timer", "1"]
             if rules:
                 args += ["-r", str(rules)]
             if extra_args:
@@ -335,6 +336,9 @@ class HashcatCracker:
                 result.status = "Password ditemukan."
             elif self._stop:
                 result.status = "Dihentikan pengguna."
+            elif self.proc.returncode not in (0, 1):
+                result.status = ("Hashcat keluar dengan kode "
+                                 f"{self.proc.returncode}. Lihat log di atas.")
             else:
                 result.status = "Hashcat selesai, password tidak ditemukan."
             result.log_tail = self.log[-40:]
@@ -398,7 +402,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     cr = HashcatCracker()
     print("=" * 60)
-    print(" Unlocker-advanced — crack_hashcat (mode terminal)")
+    print(" Unlocker-advanced - crack_hashcat (mode terminal)")
     print("=" * 60)
     print(f"hashcat : {cr.hashcat if cr.available else 'TIDAK DITEMUKAN'}")
     if cr.available:

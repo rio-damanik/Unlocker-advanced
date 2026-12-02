@@ -100,8 +100,8 @@ class UnlockerGUI:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("Unlocker-advanced — Pemulihan Password RAR5")
-        self.root.geometry("1130x650")
-        self.root.minsize(940, 580)
+        self._fit_window()
+        self.root.minsize(880, 560)
         self.root.configure(bg=BG)
 
         self.rar_info = None
@@ -115,12 +115,40 @@ class UnlockerGUI:
 
         self._init_style()
         self._build_header()
+        self._build_statusbar()  # dipack SEBELUM body agar selalu terlihat di bawah
         self._build_body()
-        self._build_statusbar()
+        self.root.after(60, self._autosize)  # sesuaikan ke ukuran nyata widget
         self._run_selftest()
         self._poll_queue()
 
     # ------------------------------------------------------------------ style
+    def _fit_window(self):
+        """Tempatkan jendela di tengah layar (ukuran final ditentukan _autosize)."""
+        try:
+            sw = self.root.winfo_screenwidth()
+            sh = self.root.winfo_screenheight()
+        except Exception:
+            sw, sh = 1280, 720
+        self._screen = (sw, sh)
+        self.root.geometry(f"1080x660+{max(0, (sw - 1080) // 2)}+{max(0, (sh - 720) // 2)}")
+
+    def _autosize(self):
+        """Set ukuran final jendela, dibatasi layar & taskbar.
+
+        Catatan penting: jangan pakai `winfo_reqheight()` untuk tinggi — body memakai
+        expand=True sehingga permintaannya bisa jauh melebihi layar. Tinggi dihitung
+        dari ruang yang tersedia saja; konten di dalam body akan menyesuaikan.
+        """
+        self.root.update_idletasks()
+        sw, sh = getattr(self, "_screen", (1280, 720))
+        w = min(max(1000, 900), sw - 40)
+        h = min(640, sh - 48)          # 48 px: taskbar
+        h = max(560, h)
+        x = max(0, (sw - w) // 2)
+        y = max(0, (sh - 48 - h) // 2)
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
+        self.root.minsize(min(900, w), min(560, h))
+
     def _init_style(self):
         st = ttk.Style(self.root)
         try:
@@ -151,9 +179,11 @@ class UnlockerGUI:
         st.configure("TCombobox", fieldbackground="white", padding=4)
         st.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 4, 0, 0))
         st.configure("TNotebook.Tab", font=F_BOLD, padding=(16, 8),
-                     background="#dde5f1", foreground="#3b4a63", borderwidth=0)
+                     background="#dbe3f0", foreground="#42506b", borderwidth=0,
+                     expand=(0, 0, 0, 0))
         st.map("TNotebook.Tab",
-               background=[("selected", CARD)], foreground=[("selected", ACCENT)])
+               background=[("selected", "#1e3a8a"), ("active", "#cddaf0")],
+               foreground=[("selected", "white"), ("active", ACCENT)])
         st.configure("Thin.Horizontal.TProgressbar", troughcolor="#dfe6f1",
                      background=ACCENT, bordercolor="#dfe6f1", lightcolor=ACCENT,
                      darkcolor=ACCENT, thickness=10)
@@ -161,20 +191,20 @@ class UnlockerGUI:
 
     # ------------------------------------------------------------------ header
     def _build_header(self):
-        bar = tk.Frame(self.root, bg=HEADER, height=64)
+        # Tinggi TIDAK dipatok: biarkan isi yang menentukan supaya teks tidak
+        # terpotong pada DPI 125%/150% (font tkinter bersatuan poin).
+        bar = tk.Frame(self.root, bg=HEADER)
         bar.pack(fill=tk.X, side=tk.TOP)
-        bar.pack_propagate(False)
 
         left = tk.Frame(bar, bg=HEADER)
-        left.pack(side=tk.LEFT, padx=18, pady=10)
+        left.pack(side=tk.LEFT, padx=20, pady=(12, 14))
         tk.Label(left, text="Unlocker-advanced", bg=HEADER, fg="white",
-                 font=(FONT, 15, "bold")).pack(anchor=tk.W)
-        tk.Label(left, text="Pemulihan password arsip RAR5 — termasuk header "
-                            "terenkripsi (-hp)",
-                 bg=HEADER, fg=HEADER_SUB, font=F_SMALL).pack(anchor=tk.W, pady=(2, 0))
+                 font=(FONT, 16, "bold")).pack(anchor=tk.W)
+        tk.Label(left, text="Pemulihan password arsip RAR5  •  header terenkripsi (-hp)",
+                 bg=HEADER, fg=HEADER_SUB, font=F_SMALL).pack(anchor=tk.W, pady=(4, 0))
 
         right = tk.Frame(bar, bg=HEADER)
-        right.pack(side=tk.RIGHT, padx=20)
+        right.pack(side=tk.RIGHT, padx=20, pady=(12, 14))
         self.chip_self = tk.Label(right, text="self-test…", bg="#1e3a6b",
                                   fg="#cfe0ff", font=F_SMALL, padx=10, pady=3)
         self.chip_self.pack(side=tk.RIGHT, padx=(8, 0))
@@ -185,7 +215,7 @@ class UnlockerGUI:
     # ------------------------------------------------------------------ body
     def _build_body(self):
         wrap = tk.Frame(self.root, bg=BG)
-        wrap.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+        wrap.pack(fill=tk.BOTH, expand=True, padx=12, pady=(12, 16))
 
         left = tk.Frame(wrap, bg=BG, width=400)
         left.pack(side=tk.LEFT, fill=tk.BOTH, expand=False)
@@ -193,7 +223,7 @@ class UnlockerGUI:
         self._build_left(left)
 
         right = tk.Frame(wrap, bg=BG)
-        right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(10, 0))
+        right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(12, 0))
         self._build_right(right)
 
     def _build_left(self, parent):
@@ -218,18 +248,20 @@ class UnlockerGUI:
         ]
         for i, (key, label) in enumerate(fields):
             tk.Label(self.info_grid, text=label, bg=CARD, fg=MUTED,
-                     font=F_SMALL, anchor=tk.W).grid(row=i, column=0, sticky="w", pady=1)
+                     font=F_SMALL, anchor=tk.W).grid(row=i, column=0, sticky="w",
+                                                     pady=1, padx=(0, 6))
             var = tk.StringVar(value="—")
             tk.Label(self.info_grid, textvariable=var, bg=CARD, fg=INK,
                      font=F_MONO_SM, anchor=tk.W).grid(row=i, column=1, sticky="w",
-                                                       padx=(10, 0), pady=1)
+                                                       pady=1)
             self.info_vars[key] = var
+        self.info_grid.columnconfigure(0, weight=0)
         self.info_grid.columnconfigure(1, weight=1)
 
         # --- kartu hash
         c2 = Card(parent, "2 · Hash", "siap dipakai hashcat / John the Ripper")
         c2.pack(fill=tk.BOTH, expand=True, pady=(12, 0))
-        self.hash_text = tk.Text(c2.body, height=5, wrap=tk.CHAR, font=F_MONO,
+        self.hash_text = tk.Text(c2.body, height=8, wrap=tk.CHAR, font=F_MONO,
                                  bg="#f7f9fd", fg=INK, bd=1, relief="solid",
                                  highlightthickness=0, padx=8, pady=6)
         self.hash_text.pack(fill=tk.BOTH, expand=True)
@@ -270,7 +302,7 @@ class UnlockerGUI:
         mode_row = tk.Frame(b, bg=CARD)
         mode_row.pack(fill=tk.X)
         tk.Label(mode_row, text="Mode", bg=CARD, fg=MUTED, font=F_SMALL,
-                 width=14, anchor=tk.W).pack(side=tk.LEFT)
+                 width=16, anchor=tk.W).pack(side=tk.LEFT)
         self.mode_var = tk.StringVar(value="dictionary")
         for txt, val in (("Dictionary + aturan", "dictionary"),
                          ("Mask", "mask"), ("Brute-force", "brute")):
@@ -280,7 +312,7 @@ class UnlockerGUI:
         def field(label, var, browse=None):
             r = tk.Frame(b, bg=CARD)
             r.pack(fill=tk.X, pady=4)
-            tk.Label(r, text=label, bg=CARD, fg=MUTED, font=F_SMALL, width=14,
+            tk.Label(r, text=label, bg=CARD, fg=MUTED, font=F_SMALL, width=16,
                      anchor=tk.W).pack(side=tk.LEFT)
             ttk.Entry(r, textvariable=var).pack(side=tk.LEFT, fill=tk.X, expand=True)
             if browse:
@@ -292,11 +324,10 @@ class UnlockerGUI:
         field("Wordlist", self.wordlist_var, self._pilih_wordlist)
 
         self.rules_var = tk.StringVar()
-        self.rules_combo = ttk.Combobox(b, textvariable=self.rules_var, values=[])
         r = tk.Frame(b, bg=CARD)
         r.pack(fill=tk.X, pady=4)
         tk.Label(r, text="Aturan (opsional)", bg=CARD, fg=MUTED, font=F_SMALL,
-                 width=14, anchor=tk.W).pack(side=tk.LEFT)
+                 width=16, anchor=tk.W).pack(side=tk.LEFT)
         self.rules_combo = ttk.Combobox(r, textvariable=self.rules_var, values=[])
         self.rules_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
         ttk.Button(r, text="…", width=3, style="Ghost.TButton",
@@ -308,7 +339,7 @@ class UnlockerGUI:
         opt = tk.Frame(b, bg=CARD)
         opt.pack(fill=tk.X, pady=(6, 0))
         tk.Label(opt, text="Worker CPU", bg=CARD, fg=MUTED, font=F_SMALL,
-                 width=14, anchor=tk.W).pack(side=tk.LEFT)
+                 width=16, anchor=tk.W).pack(side=tk.LEFT)
         self.worker_var = tk.IntVar(value=max(1, os.cpu_count() or 2))
         ttk.Spinbox(opt, from_=1, to=64, width=6,
                     textvariable=self.worker_var).pack(side=tk.LEFT)
@@ -350,7 +381,7 @@ class UnlockerGUI:
 
         tk.Label(b, text="Hash", bg=CARD, fg=MUTED, font=F_SMALL,
                  anchor=tk.W).pack(fill=tk.X, pady=(10, 2))
-        self.hc_hash = tk.Text(b, height=4, wrap=tk.CHAR, font=F_MONO, bg="#f7f9fd",
+        self.hc_hash = tk.Text(b, height=6, wrap=tk.CHAR, font=F_MONO, bg="#f7f9fd",
                                fg=INK, bd=1, relief="solid", highlightthickness=0,
                                padx=8, pady=6)
         self.hc_hash.pack(fill=tk.X)
@@ -358,7 +389,7 @@ class UnlockerGUI:
         def field(label, var, browse=None):
             r = tk.Frame(b, bg=CARD)
             r.pack(fill=tk.X, pady=(8, 0))
-            tk.Label(r, text=label, bg=CARD, fg=MUTED, font=F_SMALL, width=14,
+            tk.Label(r, text=label, bg=CARD, fg=MUTED, font=F_SMALL, width=16,
                      anchor=tk.W).pack(side=tk.LEFT)
             ttk.Entry(r, textvariable=var).pack(side=tk.LEFT, fill=tk.X, expand=True)
             if browse:
@@ -372,7 +403,7 @@ class UnlockerGUI:
         r = tk.Frame(b, bg=CARD)
         r.pack(fill=tk.X, pady=(8, 0))
         tk.Label(r, text="Aturan (opsional)", bg=CARD, fg=MUTED, font=F_SMALL,
-                 width=14, anchor=tk.W).pack(side=tk.LEFT)
+                 width=16, anchor=tk.W).pack(side=tk.LEFT)
         self.hc_rules_combo = ttk.Combobox(r, textvariable=self.hc_rules, values=[])
         self.hc_rules_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
         ttk.Button(r, text="…", width=3, style="Ghost.TButton",
@@ -433,7 +464,7 @@ class UnlockerGUI:
                    command=self._clear_log).pack(side=tk.RIGHT)
 
     def _build_statusbar(self):
-        bar = tk.Frame(self.root, bg="#e3e9f3", height=26)
+        bar = tk.Frame(self.root, bg="#e3e9f3", height=28)
         bar.pack(fill=tk.X, side=tk.BOTTOM)
         bar.pack_propagate(False)
         self.status_var = tk.StringVar(value="Siap")
@@ -937,6 +968,16 @@ def _attach_console():
 def main():
     import multiprocessing as mp
     mp.freeze_support()
+
+    # DPI awareness: tanpa ini Windows menskalakan jendela dan ukuran widget
+    # (tk dipanggil dengan Skalierung 125%) sehingga jendela melebar keluar layar.
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
 
     # Mode terminal: Unlocker-advanced.exe --crack-hashcat [hash]
     if any(a.lower() in ("--crack-hashcat", "--cli", "-cli") for a in sys.argv[1:]):
